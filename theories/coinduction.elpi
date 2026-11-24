@@ -254,6 +254,90 @@ solve (goal _ _ P _ [str "accumulate", trm R, trm M] as G) G' :- !,
 	     apply.ltac "coinduction_ptower" [trm A, trm B, trm CS, trm C, trm X, trm PP, trm R] PP G G'
   ].
 
+%% [mentions R P] holds when the chain of the element [R] (i.e., [elem C])
+% occurs in [P]
+%
+pred mentions i:term, i:term.
+mentions (app L) P :- std.last L C, occurs C P.
+
+%% [iparse A N R P P' C X] is like [parse], for the syntax [reification.TI],
+% where premises may mention [R]
+% A: Arity
+% N: int = |A|
+% R: REL A            the chain element to abstract, [elem C]
+% P: Prop             the current goal
+% ================
+% C: TI               the skeleton for reification
+% X: fTI A C          the reified value, such that [P ≡ pTI R X]
+% P' ≡ R\ pTI R X     the current goal abstracted over R
+%
+func iparse term, int, term, term -> (term -> term), term, term.
+iparse A N R
+  {{lp:P /\ lp:Q}}
+  (R\ app [{{and}}, P' R, Q' R])
+  (app [{{reification.icnj}}, C, D])
+  {{(lp:X,lp:Y)}} :- !,
+  iparse A N R P P' C X, iparse A N R Q Q' D Y.
+% premise mentioning [R]. it is parsed as a formula of type [reification.T]
+iparse A N R
+  (prod V S (_\ Q))
+  (R\ prod V (S' R) (_\ Q' R))
+  (app [{{reification.iimp}}, C, D])
+  {{(lp:X,lp:Y)}} :- mentions R S, !,
+  parse A N R S S' C X, iparse A N R Q Q' D Y.
+iparse _ _ R (prod _ S _) _ _ _ :- mentions R S, !,
+  coq.ltac.fail _ "tower induction: dependent premise mentioning the candidate:" {coq.term->string S}.
+iparse A N R
+  (prod V S P)
+  (R\ prod V S (x\ P' x R))
+  (app [{{reification.iabs}},S,fun V S C])
+  (fun V S X) :- !,
+  pi x \ decl x V S ==> iparse A N R (P x) (P' x) (C x) (X x).
+iparse A N R P P' {{reification.ihol}} X :- is.rel N R P, !, parse A N R P P' _ X.
+% otherwise, unfold the head of [P] (e.g., [Proper], [respectful], [flip],
+% [impl], [iff]), and retry
+iparse A N R P P' C X :-
+  coq.reduction.lazy.whd P P1, not (P1 = P), unfolded.ok N R P1, !,
+  iparse A N R P1 P' C X.
+iparse _ _ _ P _ _ _ :-
+  coq.ltac.fail _ "tower induction: unrecognised subterm:" {coq.term->string P}.
+
+%% [unfolded.ok N R P] says "[P] is a formula [iparse] can make progress on"
+%
+pred unfolded.ok i:int, i:term, i:term.
+unfolded.ok _ _ (prod _ _ _).
+unfolded.ok _ _ {{_ /\ _}}.
+unfolded.ok N R P :- is.rel N R P.
+
+%% [is.rel N R P]: [P] is the relation [R] applied to [N] arguments
+%
+pred is.rel i:int, i:term, i:term.
+is.rel N R (app RL) :-
+  std.length RL K, K > N + 1,
+  std.split-at N {std.rev RL} _ R',
+  coq.unify-eq R (app {std.rev R'}) ok.
+
+%% entrypoint for the tower induction tactic
+%% reifies the goal, apply [reification.itower],
+%% and change the resulting goal to a user-friendly one (i.e., without [pTI])
+solve (goal _ _ P _ [str "tower_induction", trm R] as G) G' :- !,
+  @ltacfail! 0 => std.do! [
+	     debug.say "TOWER INDUCTION",
+	     type.check R {{Chain lp:B}},
+	     type.check B {{mon lp:S}},
+	     arity S A N,
+ 	     debug.check "ARITY" A {{Arity}},
+	     iparse A N {{elem lp:R}} P P' C X,
+	     debug.say.term "P' `R:" (P' {{elem lp:R}}),
+	     debug.check "C" C {{reification.TI}},
+	     debug.check "X" X {{reification.fTI lp:A lp:C}},
+	     (decl R RN _ ; RN = `R`),
+	     PP = prod RN {{Chain lp:B}} (R\ prod _ (P' {{elem lp:R}}) (_\ P' {{body lp:B (elem lp:R)}})),
+	     debug.check "PP" PP {{Prop}},
+	     debug.say "About to apply itower",
+	     apply.ltac "coinduction_itower" [trm A, trm C, trm B, trm X, trm PP, trm R] PP G G'
+  ].
+
 %% [find.rel P R] looks for the relation [R] to [step] in the goal [P], which is
 %  either [gfp B] or [elem C] with [C: Chain B] at the head of the first
 %  conclusion of [P]. hypotheses of [P] are not inspected.
@@ -305,4 +389,4 @@ solve (goal _ _ P _ [str "step"] as G) G' :- !,
 
 solve (goal _ _ _ _ L) _ :-
   coq.ltac.fail _ "Invalid arguments for elpi coinduction: " L
-  "Please use one of [start, symmetry (R), accumulate (R) (n), step]".
+  "Please use one of [start, symmetry (R), accumulate (R) (n), step, tower_induction (R)]".

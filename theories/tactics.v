@@ -37,6 +37,8 @@ Ltac coinduction_ptower ar mon hyps sk x goal chain :=
   refine (@reification.ptower ar mon hyps sk x (_: goal) chain).
 Ltac coinduction_step ar sk mon r h x goal :=
   refine (@reification.step ar sk mon r x h (_: goal)).
+Ltac coinduction_itower ar sk mon x goal chain :=
+  refine (@reification.itower ar sk mon x (_: goal) chain).
 
 Elpi Tactic coinduction.
 Elpi Accumulate File coinduction.
@@ -166,6 +168,38 @@ match type of h with
 end.
 
 Tactic Notation "unstep" "in" ident(h) := unstep_in h.
+
+(** ** tower induction *)
+(** when [c: Chain b] and the goal is of the shape
+
+    [forall x y..., `c u v -> (forall z, P -> `c s t) -> `c p q]
+
+    (with the same alternations of quantifiers/conjunctions/implications as
+    for [coinduction], premises being allowed to mention [c])
+
+    [tower induction] moves to the goal
+
+    c: Chain b
+    ---------------------------------------------------------------
+    (forall x y..., `c u v -> (forall z, P -> `c s t) -> `c p q) ->
+    forall x y..., b `c u v -> (forall z, P -> b `c s t) -> b `c p q
+
+    The inf-closedness requirement of tower induction is discharged by
+    reification. The old [c] is cleared and replaced by the new one when
+    possible. [tower induction with c] selects the chain [c] when several
+    chains are in the context. *)
+Ltac tower_induction_with c :=
+  elpi coinduction tower_induction (c); try (clear c; intro c).
+Tactic Notation "tower" "induction" "with" ident(c) := tower_induction_with c.
+
+Ltac tower_induction :=
+  lazymatch goal with
+  | c1: Chain _, c2: Chain _ |- _ =>
+      fail "tower induction: several chains in the context (" c1 "and" c2 "), use [tower induction with c]"
+  | c: Chain _ |- _ => tower_induction_with c
+  | _ => fail "tower induction: no chain in the context"
+  end.
+Tactic Notation "tower" "induction" := tower_induction.
 
 
 (** reasoning on symmetric candidates with symmetric functions *)

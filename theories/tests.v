@@ -222,7 +222,7 @@ Abort.
 
 Goal forall x, gfp b x /\ gfp c x.
 Proof.
-  step || idtac.                (* AI: two gfps *)
+  step || idtac.                (* two gfps *)
   lazymatch goal with |- forall x, gfp b x /\ gfp c x => idtac end.
 Abort.
 
@@ -409,3 +409,146 @@ Section shadow.
   Abort.
 
 End shadow.
+
+(** [tower induction] *)
+From Stdlib Require Import Morphisms.
+Section tower_induction.
+
+  Variable b : mon (nat -> nat -> Prop).
+
+  (* the chain must be in the context *)
+  Goal forall (c : Chain b), elem c 4 5 -> elem c 5 6.
+  Proof.
+    Fail tower induction.
+    intro c.
+    tower induction.
+    lazymatch goal with
+    |- (elem c 4 5 -> elem c 5 6) -> body b (elem c) 4 5 -> body b (elem c) 5 6 => idtac
+    end.
+    intros CIH Hb.
+    lazymatch goal with |- body b (elem c) 5 6 => idtac end.
+  Abort.
+
+  (* quantifiers, conjunctions, implications, premises with or without
+     the chain; names are preserved *)
+  Goal forall (c : Chain b), forall n m, n = m -> (elem c n m -> elem c m n) /\ forall k, elem c k k.
+  Proof.
+    intro c.
+    tower induction.
+    lazymatch goal with
+    |- (forall n m, n = m -> (elem c n m -> elem c m n) /\ forall k, elem c k k) ->
+       forall n' m', n' = m' -> (body b (elem c) n' m' -> body b (elem c) m' n') /\
+                            forall k', body b (elem c) k' k' => idtac
+    end.
+  Abort.
+
+  (* gfps in premises are left untouched *)
+  Goal forall (c : Chain b) n m, gfp b n m -> elem c m n.
+  Proof.
+    intro c.
+    tower induction.
+    lazymatch goal with
+    |- (forall n m, gfp b n m -> elem c m n) -> forall n' m', gfp b n' m' -> body b (elem c) m' n' => idtac
+    end.
+  Abort.
+
+  (* definitions such as [Proper], [respectful], [flip], [impl] and [iff]
+     are unfolded *)
+  Variable Q : nat -> nat -> Prop.
+  Goal forall (c : Chain b), Proper (Q ==> Q ==> Basics.flip Basics.impl) (elem c).
+  Proof.
+    intro c.
+    tower induction.
+    intros IH x y Hxy x' y' Hxy' H.
+    lazymatch goal with |- body b (elem c) x x' => idtac end.
+  Abort.
+  Goal forall (c : Chain b), Proper (Q ==> Q ==> iff) (elem c).
+  Proof.
+    intro c.
+    tower induction.
+    intros IH x y Hxy x' y' Hxy'. split; intro H.
+    - lazymatch goal with |- body b (elem c) y y' => idtac end. admit.
+    - lazymatch goal with |- body b (elem c) x x' => idtac end. admit.
+  Abort.
+
+  (* several chains *)
+  Goal forall (c d : Chain b), elem c 4 5.
+  Proof.
+    intros c d.
+    Fail tower induction.
+    tower induction with c.
+    lazymatch goal with |- elem c 4 5 -> body b (elem c) 4 5 => idtac end.
+  Abort.
+
+  (* failures, which can be caught *)
+  Goal forall (c : Chain b), elem c 4 5 -> 4 = 5.
+  Proof.
+    intro c.
+    Fail tower induction.     (* conclusion not about the chain *)
+    try tower induction.
+  Abort.
+  Goal forall (c : Chain b), body b (elem c) 4 5.
+  Proof.
+    intro c.
+    Fail tower induction.     (* conclusion not about the chain itself *)
+  Abort.
+  Goal forall (c : Chain b), (forall n, elem c n n -> elem c n (S n)) -> elem c 4 5.
+  Proof.
+    intro c.
+    tower induction.          (* premises may contain any [T] formula *)
+  Abort.
+  Goal forall (c : Chain b), (body b (elem c) 4 5 -> elem c 4 5).
+  Proof.
+    intro c.
+    Fail tower induction.     (* premise not about the chain itself *)
+  Abort.
+
+  (* the old chain is kept when hypotheses mention it *)
+  Goal forall (c : Chain b), elem c 1 2 -> elem c 4 5.
+  Proof.
+    intros c H.
+    tower induction.
+    lazymatch goal with |- forall c': Chain b, elem c' 4 5 -> body b (elem c') 4 5 => idtac end.
+  Abort.
+
+  (* the obtained goal is enough to conclude *)
+  Hypothesis Hb : forall (c : Chain b) n, (elem c n n -> elem c n (S n)) -> body b (elem c) n n -> body b (elem c) n (S n).
+  Goal forall (c : Chain b) n, elem c n n -> elem c n (S n).
+  Proof.
+    intro c.
+    tower induction.
+    intros IH n. apply Hb, IH.
+  Qed.
+
+End tower_induction.
+
+(** [tower induction] at a dependent arity, with premises sharing
+    binders with the conclusion (up-to bind) *)
+Section tower_induction_bind.
+  Context {T : Type -> Type} {X Y X' Y': Type}.
+  Variable RR : X -> Y -> Prop.
+  Variable RR' : X' -> Y' -> Prop.
+  Variable b : mon (forall (X Y : Type) (RR' : X -> Y -> Prop) (x : T X) (y : T Y), Prop).
+  Variable bind : forall {A B} (a : T A) (k : A -> T B), T B.
+
+  Lemma up_to_bind_chain (c : Chain b) : forall (x : T X) (y : T Y) (k1 : X -> T X') (k2 : Y -> T Y'),
+    elem c X Y RR x y ->
+    (forall x' y', RR x' y' -> elem c X' Y' RR' (k1 x') (k2 y')) ->
+    elem c X' Y' RR' (bind x k1) (bind y k2).
+  Proof.
+    tower induction.
+    intros IH x y k1 k2 Hxy Hk.
+    lazymatch type of Hxy with body b (elem c) X Y RR x y => idtac end.
+    lazymatch type of Hk with forall x' y', RR x' y' -> body b (elem c) X' Y' RR' (k1 x') (k2 y') => idtac end.
+  Abort.
+
+  Lemma up_to_bind_mixed (c : Chain b) : forall (x : T X) (y : T Y) (k1 : X -> T X') (k2 : Y -> T Y'),
+    gfp b X Y RR x y ->
+    (forall x' y', RR x' y' -> elem c X' Y' RR' (k1 x') (k2 y')) ->
+    elem c X' Y' RR' (bind x k1) (bind y k2).
+  Proof.
+    tower induction.
+    intros IH x y k1 k2 Hxy Hk.
+    lazymatch type of Hxy with gfp b X Y RR x y => idtac end.
+  Abort.
+End tower_induction_bind.

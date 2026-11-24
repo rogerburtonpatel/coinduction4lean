@@ -275,6 +275,56 @@ Proof.
   cbn; apply cup_spec. now rewrite <-eT.
 Qed.
 
+(** ** tools for the [tower induction] tactic *)
+
+(** syntax for formulas where the relation may also occur in premises,
+    e.g., [forall x y, R t1 t2 -> (forall z, R s1 s2) -> R u1 u2].
+    premises mentioning the relation are formulas of type [T];
+    premises not mentioning it are dealt with by [iabs], like in [T] *)
+Inductive TI :=
+| ihol
+| iabs(B: Type)(Q: B -> TI)
+| icnj(H K: TI)
+| iimp(H: T)(K: TI).
+Arguments iabs _ _: clear implicits.
+
+Fixpoint fTI A c :=
+  match c with
+  | ihol => PRD A
+  | iabs B Q => forall b: B, fTI A (Q b)
+  | icnj H K => (fTI A H * fTI A K)%type
+  | iimp H K => (fT A H * fTI A K)%type
+  end.
+
+Fixpoint pTI [A c] (R: REL A): fTI A c -> Prop :=
+  match c with
+  | ihol => curry R
+  | iabs _ _ => fun x => forall b, pTI R (x b)
+  | icnj _ _ => fun xy => let (x,y) := xy in pTI R x /\ pTI R y
+  | iimp _ _ => fun xy => let (x,y) := xy in pT R x -> pTI R y
+  end.
+
+(** pT predicates are monotone *)
+Lemma pT_leq A c (x: fT A c): Proper (leq ==> leq) (fun R => pT R x).
+Proof. intros R S H. cbn. rewrite 2!eT. intro. now transitivity R. Qed.
+
+(** pTI predicates are always inf-closed *)
+Lemma inf_closed_pTI A c (x: fTI A c): inf_closed (fun R => pTI R x).
+Proof.
+  induction c; cbn.
+  - exact (inf_closed_pT A hol x).
+  - apply inf_closed_all with (P:=fun b R => pTI R (x b)). intro. apply H.
+  - destruct x as [x y]. exact (inf_closed_cap (IHc1 x) (IHc2 y)).
+  - destruct x as [x y]. exact (inf_closed_impl (pT_leq _ _ x) (IHc y)).
+Qed.
+
+(** reformulation of the tower induction lemma using reified terms this is the
+      lemma which is applied in tactic [tower induction] *)
+Proposition itower A c (b: mon (REL A)) (x: fTI A c):
+  (forall R: Chain b, pTI `R x -> pTI (b `R) x) ->
+  (forall R: Chain b, pTI `R x).
+Proof. exact (tower.tower (inf_closed_pTI _ _ x)). Qed.
+
 (** ** tools for the [step] tactic *)
 
 (** reformulation of [b R <= R] using reified terms. 
