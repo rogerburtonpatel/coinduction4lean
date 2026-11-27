@@ -49,14 +49,12 @@ parse A N R
   (fun V S X) :- !,
   pi x \ decl x V S ==> parse A N R (P x) (P' x) (C x) (X x).
 parse A N R
-  (app RL)
+  P
   (R\ app [R|L])
   {{reification.hol}}
   (app [{{tuple}},A|L]) :-
-  std.split-at N {std.rev RL} L' R', !,
-  R'' = app {std.rev R'},
-  unify.gfps R R'',
-  std.rev L' L.
+  rel.args N P R' L, !,
+  unify.gfps R R'.
 parse _ _ _ P _ _ _ :-
   coq.ltac.fail _ "unrecognised subterm: " {coq.term->string P}.
 
@@ -312,10 +310,16 @@ unfolded.ok N R P :- is.rel N R P.
 %% [is.rel N R P]: [P] is the relation [R] applied to [N] arguments
 %
 pred is.rel i:int, i:term, i:term.
-is.rel N R (app RL) :-
-  std.length RL K, K > N + 1,
-  std.split-at N {std.rev RL} _ R',
-  coq.unify-eq R (app {std.rev R'}) ok.
+is.rel N R P :- rel.args N P R' _, coq.unify-eq R R' ok.
+
+%% [rel.args N P R L]: [P] is [R] applied to the [N] arguments [L]
+%
+pred rel.args i:int, i:term, o:term, o:list term.
+rel.args N (app RL) R L :-
+  std.length RL K, K > N,
+  std.split-at N {std.rev RL} L' R',
+  std.rev L' L,
+  if (R' = [H]) (R = H) (R = app {std.rev R'}).
 
 %% entrypoint for the tower induction tactic
 %% reifies the goal, apply [reification.itower],
