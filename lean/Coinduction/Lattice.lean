@@ -1,5 +1,5 @@
 /-
-Port of `theories/lattice.v`: basic theory of complete lattices.
+Basic theory of complete lattices.
 
 We use Mathlib's `CompleteLattice` directly. There are a few specifics to note
 w.r.t. this.
@@ -26,9 +26,9 @@ scoped infixl:70 " ° " => OrderHom.comp
 section s
 variable {X : Type*} [CompleteLattice X]
 
-/-- indexed, guarded supremum (Rocq: `sup' P f`) -/
+/-- indexed, guarded supremum -/
 def sup' {I : Sort*} (P : I → Prop) (f : I → X) : X := ⨆ (i) (_ : P i), f i
-/-- indexed, guarded infimum (Rocq: `inf' P f`) -/
+/-- indexed, guarded infimum -/
 def inf' {I : Sort*} (P : I → Prop) (f : I → X) : X := ⨅ (i) (_ : P i), f i
 
 theorem weq_spec (x y : X) : x = y ↔ x ≤ y ∧ y ≤ x := by
@@ -149,7 +149,7 @@ theorem sup_cup {I : Sort*} (f : I → X) (P Q : I → Prop) :
       · intro i
         exact le_rfl
 
-/-! ### Greatest lower bounds (Rocq: obtained by duality) -/
+/-! ### Greatest lower bounds -/
 
 @[gcongr] theorem inf_leq {I : Sort*} {P P' : I → Prop} {f f' : I → X}
     (hP : ∀ i, P' i → P i) (hf : ∀ i, f i ≤ f' i) : inf' P f ≤ inf' P' f' :=
