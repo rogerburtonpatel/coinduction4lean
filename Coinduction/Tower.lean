@@ -77,7 +77,7 @@ variable (b)
 
 /-! ### The greatest fixpoint is the least element of the final chain -/
 
-/-- the greatest fixpoint of `b` (Rocq: `gfp := inf C`) -/
+/-- the greatest fixpoint of `b`: the infimum of the tower -/
 def gfp : X := sInf {x | C b x}
 
 /-- the gfp belongs to the chain -/
