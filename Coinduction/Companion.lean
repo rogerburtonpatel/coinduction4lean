@@ -1,3 +1,5 @@
+module
+
 /-
 Abstract theory of the companion
 (no longer used by the tactics, which rely on tower induction).
@@ -8,7 +10,9 @@ Abstract theory of the companion
 Everything lives in the namespace `Coinduction.Companion`, since this file defines its own
 `gfp` (as `t b ⊥`), shown to coincide with the one of `Coinduction.Tower` (`chain.gfp_tower`).
 -/
-import Coinduction.Tower
+public import Coinduction.Tower
+
+@[expose] public section
 
 namespace Coinduction.Companion
 

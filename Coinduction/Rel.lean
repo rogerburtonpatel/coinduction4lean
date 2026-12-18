@@ -1,7 +1,12 @@
+module
+
 /-
 Utilities for working with binary relations.
 -/
-import Coinduction.Tower
+public import Coinduction.Tower
+
+
+@[expose] public section
 
 namespace Coinduction
 

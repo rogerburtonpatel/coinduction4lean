@@ -1,3 +1,5 @@
+module
+
 /-
 Abstract theory of coinduction via the final chain and tower induction.
 
@@ -5,8 +7,11 @@ Again, we use Mathlib heavily for order-based definitions. Following the initial
 Rocq strategy, `gfp` it is made irreducible after its basic properties are
 established.
 -/
-import Coinduction.Lattice
-import Mathlib.Order.FixedPoints
+public import Coinduction.Lattice
+public import Mathlib.Order.FixedPoints
+
+
+@[expose] public section
 
 namespace Coinduction
 
