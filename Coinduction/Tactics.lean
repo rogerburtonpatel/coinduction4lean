@@ -1,3 +1,5 @@
+module
+
 /-
 Tactics for coinductive (n-ary, possibly dependent) relations.
 
@@ -27,9 +29,13 @@ Each tactic works the same way:
 2. the corresponding proof principle is applied with `refine`, letting the elaborator
    infer everything else.
 -/
-import Coinduction.Rel
-import Mathlib.Tactic.ClearExcept
-import Aesop
+public import Coinduction.Rel
+public import Mathlib.Tactic.ClearExcept
+public import Aesop
+public meta import Lean.Elab.Tactic.ElabTerm
+
+
+@[expose] public section
 
 namespace Coinduction.Tactics
 
@@ -100,7 +106,7 @@ open Lean Meta Elab Tactic
 
 /-- proof that `fun R => R a₁ … aₙ` is inf-closed (or monotone, when `mono`), where `f` is
 `R a₁ … aₖ` and `args` are the remaining arguments -/
-partial def atomProof (mono : Bool) (f : Expr) : List Expr → MetaM Expr
+meta partial def atomProof (mono : Bool) (f : Expr) : List Expr → MetaM Expr
   | [] => return mkConst (if mono then ``monotone_prop else ``inf_closed_prop)
   | a :: args => do
     let .forallE n A B bi ← whnf (← inferType f) | throwError "not a relation: {f}"
@@ -111,7 +117,7 @@ partial def atomProof (mono : Bool) (f : Expr) : List Expr → MetaM Expr
 of `e` (through conjunctions, quantifiers and implications, unfolding definitions as needed),
 returning the new body and a proof that `fun R => body` is inf-closed (monotone, when `mono`).
 With `chain? = some c`, premises mentioning `c` are abstracted as well, monotonically. -/
-partial def abstract (rel R : Expr) (arity : Nat) (chain? : Option FVarId) (mono : Bool)
+meta partial def abstract (rel R : Expr) (arity : Nat) (chain? : Option FVarId) (mono : Bool)
     (e : Expr) : MetaM (Expr × Expr) := do
   let go := abstract rel R arity chain?
   let e := e.consumeMData
@@ -149,7 +155,7 @@ partial def abstract (rel R : Expr) (arity : Nat) (chain? : Option FVarId) (mono
 
 /-- a proof that `fun R => e[R/rel]` is inf-closed (or monotone, when `mono`), with that very
 type, `R` being abstracted in the conclusions of `e` (see `abstract`) -/
-def abstractRel (rel : Expr) (mono : Bool) (e : Expr) (chain? : Option FVarId := none) :
+meta def abstractRel (rel : Expr) (mono : Bool) (e : Expr) (chain? : Option FVarId := none) :
     TermElabM Term := do
   let X ← inferType rel
   let arity ← forallTelescopeReducing X fun xs _ => pure xs.size
@@ -162,7 +168,7 @@ def abstractRel (rel : Expr) (mono : Bool) (e : Expr) (chain? : Option FVarId :=
 /-! ### Finding the relation -/
 
 /-- the relation heading the first conclusion of `e`: `gfp b`, or `↑c` when `chain` -/
-partial def findRel (chain : Bool) (e : Expr) : MetaM Expr := do
+meta partial def findRel (chain : Bool) (e : Expr) : MetaM Expr := do
   let e := e.consumeMData
   if let .forallE n A B bi := e then
     return ← withLocalDecl n bi A fun x => do
@@ -182,14 +188,14 @@ partial def findRel (chain : Bool) (e : Expr) : MetaM Expr := do
   findRel chain e'
 
 /-- some closed occurrence of `gfp b` in `e` -/
-def findGfp (e : Expr) : MetaM Expr := do
+meta def findGfp (e : Expr) : MetaM Expr := do
   let isGfp (e : Expr) := e.isAppOf ``gfp && e.getAppNumArgs ≥ 3
   let some e := e.find? fun e => isGfp e && !(e.getBoundedAppFn (e.getAppNumArgs - 3)).hasLooseBVars
     | throwError "no gfp found in{indentExpr e}"
   return e.getBoundedAppFn (e.getAppNumArgs - 3)
 
 /-- the given chain element, or the last (unique, when `unique`) one in the context -/
-def getChain (unique : Bool) : Option Ident → TacticM FVarId
+meta def getChain (unique : Bool) : Option Ident → TacticM FVarId
   | some c => getFVarId c
   | none => withMainContext do
     let cs ← (← getLCtx).getFVarIds.filterM fun x => do
@@ -200,7 +206,7 @@ def getChain (unique : Bool) : Option Ident → TacticM FVarId
     return c
 
 /-- `b x` -/
-def mkAppB (b x : Expr) : MetaM Expr := mkAppM ``DFunLike.coe #[b, x]
+meta def mkAppB (b x : Expr) : MetaM Expr := mkAppM ``DFunLike.coe #[b, x]
 
 /-! ### Tactics -/
 
@@ -243,7 +249,7 @@ syntax stepLoc := (" at " <|> " in ") ident
 @[inherit_doc stepLoc] syntax (name := unstepTac) &"unstep" (stepLoc)? : tactic
 
 /-- `step` (`forward`) and `unstep` -/
-def stepCore (forward : Bool) (loc : Option (TSyntax ``stepLoc)) : TacticM Unit :=
+meta def stepCore (forward : Bool) (loc : Option (TSyntax ``stepLoc)) : TacticM Unit :=
   withMainContext do
     let h? : Option Ident := loc.map (⟨·.raw[1]⟩)
     let e ← match h? with

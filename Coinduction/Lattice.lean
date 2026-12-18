@@ -1,3 +1,5 @@
+module
+
 /-
 Basic theory of complete lattices.
 
@@ -15,8 +17,11 @@ w.r.t. this.
 - `Proper` instances (monotonicity of the operations) are Mathlib's `gcongr`
   lemmas.
 -/
-import Mathlib.Order.CompleteLattice.Basic
-import Mathlib.Order.Hom.Order
+public import Mathlib.Order.CompleteLattice.Basic
+public import Mathlib.Order.Hom.Order
+
+
+@[expose] public section
 
 namespace Coinduction
 
